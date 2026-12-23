@@ -5151,32 +5151,29 @@
   }%
 }
 
-% --- Timing \@@magyar@setup@psheadings
+% --- Timing, \@@magyar@setup@psheadings and deferred activation
 %
-% book.cls calls \pagestyle{headings} at load time, not \AtBeginDocument. 
-% Timing matters: \extras<lang> (backtick-catcode activation, 
-% when magyar is the default language) must run only after
-% all \AtBeginDocument code has run, or it can race a package's own
-% \input calls (e.g. hyperref -> nameref). \@@magyar@setup@psheadings
-% must run before \extras<lang> executes (it registers the header
-% localization into it), so it's placed right before the deferred
-% \bbl@set@language{\languagename} call below, both driven from \@preamblecmds.
+% book.cls calls \pagestyle{headings} at load time, not \AtBeginDocument.
+% \@@magyar@setup@psheadings must run before \extras<lang> executes (it
+% registers the header localization into it), so it is placed right before
+% the deferred \bbl@set@language{\languagename}{} call below. Both are driven
+% from \@preamblecmds.
 %
-% \@@magyar@bbl@curlang remembers which language we last switched to.
-% We can't use \languagename for this comparison: TeX's own grouping
-% already restores \languagename to the outer language before
-% \bbl@set@language runs (e.g. at the end of \otherlanguage), so
-% comparing against \languagename would always look "unchanged" right
-% at that moment, silently skipping both the re-activation and the
-% .toc/.lof/.lot write.
-% It starts as \relax, not the main language's own name, so that the
-% very first activation below (deliberately routed through
-% \bbl@set@language itself, not a bare \select@language, precisely so
-% it also gets a marker written) also counts as "changed" -- seeding it
-% with the main language's name would make that first call look
-% unchanged too and silently drop the opening marker.
+% When ` is active, \extras<lang> (backtick-catcode activation, when magyar
+% is the default language) must not run too early: Babel-core's own early
+% \AtBeginDocument{\selectlanguage{\bbl@main@language}} call (registered when
+% \usepackage{babel} is processed) reaches \bbl@set@language and can fire
+% before a later-loaded package's own \AtBeginDocument code (e.g.
+% mathtools -> graphicx -> trig.sty's \catcode`t=12\catcode`p=12 trick),
+% racing our backtick-catcode activation and breaking it.
+%
+% Therefore \bbl@set@language is temporarily replaced by a macro that
+% swallows its two arguments. The deferred call in \@preamblecmds restores
+% the original macro first, then calls it, so the first activation goes
+% through \bbl@set@language itself (not a bare \select@language) and also
+% gets a marker written to .toc/.lof/.lot. From that point on Babel's
+% standard behaviour is in effect, including the option list in #2.
 
-\newif\if@@magyar@bbl@activated@\@@magyar@bbl@activated@false
 \newif\if@@magyar@active@grave@\@@magyar@active@grave@false
 \edef\magyar@activeprefix@grave{\string`}
 \ifnum\magyar@opt@@active>1
@@ -5185,35 +5182,23 @@
   \fi
 \fi
 
-\expandafter\gdef\expandafter\@preamblecmds\expandafter{\@preamblecmds%
-  \@@magyar@setup@psheadings%
+% Guard against loading magyar.ldf twice: otherwise the original
+% \bbl@set@language would be saved from our own wrapper.
+\ifx\@@magyar@preamble@done\@undefined
+  \global\let\@@magyar@preamble@done\relax
+
   \if@@magyar@active@grave@% if ` is active
-    \global\let\@@magyar@bbl@curlang\relax%
-    \global\@@magyar@bbl@activated@true% for the redefined \bbl@set@language (see below)
-    \bbl@set@language{\languagename}%
-  \else% if ` is not active
-    \select@language{\languagename}%
-  \fi%
-}
+    \let\@@magyar@orig@bbl@set@language\bbl@set@language
+    \def\bbl@set@language#1#2{}% swallow early calls until activation
+  \fi
 
-% --- Redefine \bbl@set@language
-%
-% Babel-core's own early \AtBeginDocument{\selectlanguage{\bbl@main@language}}
-% call (registered when \usepackage{babel} is processed) reaches
-% \bbl@set@language and can fire before a later-loaded package's own
-% \AtBeginDocument code (e.g. mathtools -> graphicx -> trig.sty's
-% \catcode`t=12\catcode`p=12 trick), racing our backtick-catcode
-% activation and breaking it.
-
-\if@@magyar@active@grave@% if ` is active
-  \let\@@magyar@orig@bbl@set@language\bbl@set@language
-  \def\bbl@set@language#1{%
-    \if@@magyar@bbl@activated@%
-      \edef\@Lang@tmp{\expandafter\string#1\@empty}%
-      \ifx\@@magyar@bbl@curlang\@Lang@tmp\else%
-        \global\let\@@magyar@bbl@curlang\@Lang@tmp%
-        \@@magyar@orig@bbl@set@language{#1}%
-      \fi%
+  \expandafter\gdef\expandafter\@preamblecmds\expandafter{\@preamblecmds%
+    \@@magyar@setup@psheadings%
+    \if@@magyar@active@grave@% if ` is active
+      \global\let\bbl@set@language\@@magyar@orig@bbl@set@language
+      \bbl@set@language{\languagename}{}%
+    \else% if ` is not active
+      \select@language{\languagename}%
     \fi%
   }
 \fi
