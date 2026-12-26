@@ -39,6 +39,12 @@ or
 
 ## Changelog
 
+### v1.6h (unreleased)
+
+- Implemented:
+issue
+[#23](https://github.com/tibortomacs/babel-hungarian/issues/23)
+
 ### v1.6g (2026-12-23)
 
 - Fixed:
