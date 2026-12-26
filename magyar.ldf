@@ -3586,10 +3586,13 @@
   %** @param #3 \def or \gdef
   \def\magyar@fo@cons#1#2#3{\expandafter#3\expandafter#2\expandafter{#2#1}}%
 
-  % vvv Dat: \@definecounter can be called twice, \newcounter cannot
-  \@definecounter{footnote@add}% \newcounter{footnote@add}
+  % vvv Dat: \@definecounter can be called twice (for `dual load'), \newcounter cannot
+  \let\magyar@old@latex@warning\@latex@warning
+  \def\@latex@warning#1{}% The warning is disabled upon the second call to \@definecounter.
+  \@definecounter{footnote@add}
   %** Number of times footnote numbering has been reset
   \@definecounter{footnote@ch}
+  \let\@latex@warning\magyar@old@latex@warning
 
   \def\magyar@fo@pickzero#1#2#3\hfuzz#4{%
     \ifx\relax#1\else \def#4{{#1}{#2}}\fi% pick {#1}{#2}
